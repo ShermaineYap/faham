@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import { pickFive } from "@/lib/agents";
+import { cleanText, sampleSpread, toPassages } from "@/lib/passages";
+import { normalise, quoteFound, verifyQuotes } from "@/lib/quotes";
+import { summarise } from "@/lib/report";
+import { seal, unseal } from "@/lib/seal";
+import type { Answer, Grade, Question } from "@/lib/types";
+
+const para = (n: number, w = "word") => Array.from({ length: n }, (_, i) => `${w}${i}`).join(" ") + ".";
+
+describe("passages", () => {
+  it("drops page numbers and collapses whitespace", () => {
+    expect(cleanText("Intro  text\n12\nPage 3 of 40\nMore")).toBe("Intro text\nMore");
+  });
+
+  it("gives sequential ids and keeps every word", () => {
+    const doc = [para(60, "a"), para(200, "b"), para(30, "c"), para(400, "d")].join("\n\n");
+    const ps = toPassages(doc);
+    expect(ps.map((p) => p.id)).toEqual(ps.map((_, i) => `P${i + 1}`));
+    const total = ps.reduce((n, p) => n + p.text.split(/\s+/).length, 0);
+    expect(total).toBe(60 + 200 + 30 + 400);
+  });
+
+  it("splits very long paragraphs at sentence boundaries", () => {
+    const long = Array.from({ length: 30 }, (_, i) => `Sentence number ${i} has a few more words here.`).join(" ");
+    const ps = toPassages(long);
+    expect(ps.length).toBeGreaterThan(1);
+    for (const p of ps) expect(p.text.trim().endsWith(".")).toBe(true);
+  });
+
+  it("samples evenly across the document", () => {
+    const ps = Array.from({ length: 100 }, (_, i) => ({ id: `P${i + 1}`, text: "x" }));
+    const s = sampleSpread(ps, 10);
+    expect(s).toHaveLength(10);
+    expect(s[0].id).toBe("P1");
+    expect(s[9].id).toBe("P91");
+  });
+});
+
+describe("quote verification", () => {
+  const passage = "The GRU with a two-stroke window reached the best validation accuracy, beating the Bi-LSTM.";
+
+  it("accepts exact quotes regardless of case and punctuation", () => {
+    expect(quoteFound("the GRU with a two-stroke window", passage)).toBe(true);
+    expect(quoteFound("“beating the Bi-LSTM”", passage)).toBe(true);
+  });
+
+  it("accepts a near-exact quote with one word changed", () => {
+    expect(quoteFound("GRU with a two stroke window reached the top validation accuracy", passage)).toBe(true);
+  });
+
+  it("rejects invented quotes", () => {
+    expect(quoteFound("the transformer reached 90% accuracy on the test set", passage)).toBe(false);
+  });
+
+  it("rejects short fuzzy quotes", () => {
+    expect(quoteFound("GRU won", passage)).toBe(false);
+  });
+
+  it("splits kept and dropped by source", () => {
+    const r = verifyQuotes(
+      [
+        { text: "beating the Bi-LSTM", source: "passage" },
+        { text: "I tried three window sizes", source: "answer" },
+        { text: "beating the Bi-LSTM", source: "answer" },
+      ],
+      passage,
+      "Honestly I tried three window sizes first.",
+    );
+    expect(r.kept).toHaveLength(2);
+    expect(r.dropped).toEqual([{ text: "beating the Bi-LSTM", source: "answer" }]);
+  });
+
+  it("normalises accents and quotes", () => {
+    expect(normalise("Café ‘déjà’ vu!")).toBe("cafe deja vu");
+  });
+});
+
+const q = (id: string, kind: Question["kind"], passageId: string): Question => ({ id, kind, passageId, text: id, lookFor: ["x"] });
+
+describe("pickFive", () => {
+  it("prefers one question per kind on distinct passages, least guessable first", () => {
+    const pool = [
+      { ...q("a", "choice", "P1"), covered: 1 },
+      { ...q("b", "choice", "P2"), covered: 0 },
+      { ...q("c", "counterfactual", "P2"), covered: 0 },
+      { ...q("d", "result", "P3"), covered: 1 },
+      { ...q("e", "limitation", "P4"), covered: 0 },
+      { ...q("f", "own-words", "P5"), covered: 1 },
+      { ...q("g", "result", "P6"), covered: 0 },
+    ];
+    const five = pickFive(pool);
+    expect(five).toHaveLength(5);
+    expect(new Set(five.map((x) => x.kind)).size).toBe(5);
+    expect(five.map((x) => x.id)).toEqual(["Q1", "Q2", "Q3", "Q4", "Q5"]);
+    // The only counterfactual is on P2, so the choice question must come from P1, not P2.
+    expect(five[0].kind).toBe("choice");
+    expect(five[0].passageId).toBe("P1");
+    expect(new Set(five.map((x) => x.passageId)).size).toBe(5);
+    // Among two result questions on free passages, the less guessable one wins.
+    expect(five.find((x) => x.kind === "result")?.passageId).toBe("P6");
+  });
+
+  it("returns fewer than five when the pool is small", () => {
+    expect(pickFive([{ ...q("a", "choice", "P1"), covered: 0 }])).toHaveLength(1);
+  });
+});
+
+describe("summarise", () => {
+  const qs = [q("Q1", "choice", "P1"), q("Q2", "result", "P2")];
+  const ans = (id: string, extra: Partial<Answer> = {}): Answer => ({ questionId: id, mode: "voice", transcript: "t", gloss: "g", languages: ["English"], seconds: 40, ...extra });
+  const gr = (id: string, s: 0 | 1 | 2): Grade => ({ questionId: id, scores: { consistent: s, specific: s, reasoning: s }, note: "", quotes: [], droppedQuotes: 0 });
+
+  it("computes totals and a strong band", () => {
+    const s = summarise(qs, [ans("Q1"), ans("Q2")], [gr("Q1", 2), gr("Q2", 2)]);
+    expect(s.total).toBe(12);
+    expect(s.max).toBe(12);
+    expect(s.band).toBe("strong");
+  });
+
+  it("flags incomplete sessions instead of scoring them as weak", () => {
+    const qs3 = [...qs, q("Q3", "limitation", "P3")];
+    const s = summarise(qs3, [ans("Q1")], [gr("Q1", 0), gr("Q2", 0), gr("Q3", 0)]);
+    expect(s.band).toBe("incomplete");
+  });
+
+  it("notes mixed-language answers, short answers and dropped quotes", () => {
+    const g = { ...gr("Q1", 1), droppedQuotes: 2 };
+    const s = summarise(qs, [ans("Q1", { languages: ["English", "Malay"], seconds: 5 }), ans("Q2")], [g, gr("Q2", 1)]);
+    expect(s.band).toBe("mixed");
+    expect(s.cautions.join(" ")).toMatch(/mixed languages/);
+    expect(s.cautions.join(" ")).toMatch(/under 10 seconds/);
+    expect(s.cautions.join(" ")).toMatch(/2 grader quotes/);
+  });
+
+  it("never uses misconduct language", () => {
+    for (const band of [[2, 2], [1, 1], [0, 0]] as const) {
+      const s = summarise(qs, [ans("Q1"), ans("Q2")], [gr("Q1", band[0]), gr("Q2", band[1])]);
+      expect(s.reading).not.toMatch(/cheat|plagiar|ai-generated|dishonest/i);
+    }
+  });
+});
+
+describe("seal", () => {
+  it("round-trips and rejects tampering", () => {
+    const t = seal({ lookFor: ["secret point"] });
+    expect(t).not.toContain("secret");
+    expect(unseal<{ lookFor: string[] }>(t).lookFor[0]).toBe("secret point");
+    const bad = t.slice(0, -4) + (t.endsWith("AAAA") ? "BBBB" : "AAAA");
+    expect(() => unseal(bad)).toThrow();
+  });
+});
