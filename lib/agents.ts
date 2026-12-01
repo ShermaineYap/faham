@@ -27,13 +27,17 @@ const QuestionsOut = z.object({
 });
 
 const QUESTION_SYSTEM = `You prepare a short oral check (a viva) on a piece of student work.
-The goal is to see whether the person answering understands THIS document, not the topic in general.
+The goal is to see whether the person answering understands THIS document and the thinking behind it, not the topic in general.
+The student will SEE the anchored passage on screen while answering. So never ask for anything that can be read off the passage (a number, a name, a list, what it "says"). Ask for what sits behind the passage:
+- why a choice was made and what the alternatives were,
+- what would change if a decision, number or condition were different,
+- how a result should be interpreted and what it does not show,
+- what the weakest point is and how they would fix it,
+- how they would explain an idea from the passage to someone else, in their own words.
 Rules:
-- Every question must be anchored to one passage id and must only make sense to someone who has read that passage.
-- Ask about decisions, numbers, results, trade-offs and limitations that are specific to this document.
-- Never ask for definitions that a textbook or search engine could answer, unless you ask how the document itself uses the term.
-- One sentence per question, plain English, answerable aloud in under a minute.
-- "lookFor" lists 1-4 concrete points a genuine author would likely mention, taken from the passage or what it implies.
+- Every question is anchored to one passage id, but NEVER mention passage ids, "the passage", "the document" or "according to" in the question text. Talk to the student as "you": "Why did you…", "What would happen if you…".
+- One sentence, plain English, under 30 words, answerable aloud in under a minute.
+- "lookFor" lists 1-4 concrete points a genuine author would likely mention, drawn from the passage, the rest of the document, or what they imply.
 - Do not ask about the student's identity, honesty or use of AI.`;
 
 export async function draftQuestions(passages: Passage[]) {

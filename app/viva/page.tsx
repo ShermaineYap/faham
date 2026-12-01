@@ -138,7 +138,7 @@ export default function Viva() {
       {stage === "preparing" && (
         <section className="stack" style={{ maxWidth: 680, padding: "48px 0" }} aria-live="polite">
           <h2>Reading the document</h2>
-          <p className="muted">Writing questions, then trying to answer each one without the document and throwing out the ones that can be. This takes about half a minute.</p>
+          <p className="muted">Writing questions, then trying to answer each one without the document and throwing out the ones that can be. This usually takes under a minute.</p>
         </section>
       )}
 
