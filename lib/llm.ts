@@ -16,7 +16,9 @@ function ai(): GoogleGenAI {
 let resolved: string | null = null;
 let thinkingOk = true;
 
-export const MODEL = () => resolved || process.env.GEMINI_MODEL || "gemini-flash-latest";
+export const MODEL = () => resolved || process.env.GEMINI_MODEL || "gemini-3.8-flash";
+/** Models that recently answered "high demand", skipped until the time shown. */
+const busyUntil = new Map<string, number>();
 
 /**
  * Rank model ids: stable Flash models newest first, then Flash-Lite models as a
@@ -47,11 +49,12 @@ async function flashModels(): Promise<string[]> {
   return candidates;
 }
 
-/** Move to the next available Flash model after the current one. */
+/** Move to the next Flash model that has not recently been overloaded. */
 async function switchModel(): Promise<boolean> {
   const list = await flashModels();
-  const i = list.indexOf(MODEL());
-  const next = list[i + 1] ?? (i === -1 ? list[0] : undefined);
+  const now = Date.now();
+  const free = list.filter((m) => m !== MODEL() && (busyUntil.get(m) ?? 0) < now);
+  const next = free[0];
   if (!next) return false;
   console.warn(`[faham] switching model ${MODEL()} -> ${next}`);
   resolved = next;
@@ -70,22 +73,25 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * to another Flash model).
  */
 async function withRecovery<R>(run: () => Promise<R>): Promise<R> {
-  let busy = 0;
+  let rounds = 0;
   for (let attempt = 0; attempt < 12; attempt++) {
     try {
       return await run();
     } catch (e) {
-      console.warn(`[faham] ${MODEL()} attempt ${attempt + 1}: ${msg(e).slice(0, 200)}`);
+      console.warn(`[faham] ${MODEL()} attempt ${attempt + 1}: ${msg(e).slice(0, 160)}`);
       if (thinkingOk && /thinking/i.test(msg(e)) && !isBusy(e)) {
         thinkingOk = false;
       } else if (isNotFound(e)) {
+        busyUntil.set(MODEL(), Date.now() + 24 * 3600_000);
         if (!(await switchModel())) throw e;
       } else if (isBusy(e)) {
-        busy++;
-        if (busy <= 1) await sleep(1500);
-        else {
-          busy = 0;
-          if (!(await switchModel())) throw e;
+        busyUntil.set(MODEL(), Date.now() + 120_000);
+        if (!(await switchModel())) {
+          // Every model is overloaded: wait briefly, then start again from the top.
+          if (++rounds > 2) throw new Error("The AI service is busy. Try again in a minute.");
+          busyUntil.clear();
+          resolved = (await flashModels())[0];
+          await sleep(2500);
         }
       } else throw e;
     }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { MODEL } from "@/lib/llm";
 import { clientIp, liveEnabled, refundSession, takeSession } from "@/lib/guard";
 import { extractText, MAX_BYTES } from "@/lib/parse";
 import { prepare } from "@/lib/pipeline";
@@ -28,6 +29,7 @@ export async function POST(req: Request) {
       questions: p.questions.map(({ lookFor: _l, ...q }) => q),
       rejected: p.rejected.map((r) => ({ text: r.text, reason: r.reason })),
       stats: p.stats,
+      model: MODEL(),
     });
   } catch (e) {
     refundSession(ip);

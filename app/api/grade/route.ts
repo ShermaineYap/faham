@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { MODEL } from "@/lib/llm";
 import { z } from "zod";
 import { liveEnabled } from "@/lib/guard";
 import { gradeAll, type Prepared } from "@/lib/pipeline";
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
   }
   try {
     const { grades, summary } = await gradeAll(p, parsed.data.answers);
-    return NextResponse.json({ title: p.title, passages: p.passages, questions: p.questions, rejected: p.rejected, answers: parsed.data.answers, grades, summary });
+    return NextResponse.json({ title: p.title, passages: p.passages, questions: p.questions, rejected: p.rejected, answers: parsed.data.answers, grades, summary, model: MODEL() });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Grading failed." }, { status: 502 });
   }
