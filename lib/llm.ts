@@ -66,17 +66,18 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  */
 async function withRecovery<R>(run: () => Promise<R>): Promise<R> {
   let busy = 0;
-  for (let attempt = 0; attempt < 7; attempt++) {
+  for (let attempt = 0; attempt < 12; attempt++) {
     try {
       return await run();
     } catch (e) {
+      console.warn(`[faham] ${MODEL()} attempt ${attempt + 1}: ${msg(e).slice(0, 200)}`);
       if (thinkingOk && /thinking/i.test(msg(e)) && !isBusy(e)) {
         thinkingOk = false;
       } else if (isNotFound(e)) {
         if (!(await switchModel())) throw e;
       } else if (isBusy(e)) {
         busy++;
-        if (busy <= 2) await sleep(1200 * 2 ** (busy - 1));
+        if (busy <= 1) await sleep(1500);
         else {
           busy = 0;
           if (!(await switchModel())) throw e;
