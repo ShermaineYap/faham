@@ -40,7 +40,7 @@ export async function draftQuestions(passages: Passage[]) {
   const out = await generateJson(QuestionsOut, QUESTION_SYSTEM, [
     `Document passages:\n\n${passageBlock(passages)}`,
     `Write 9 candidate questions: at least one of each kind (${KINDS.join(", ")}), spread across different passages. Also give the document a short title.`,
-  ], { temperature: 0.6 });
+  ], { temperature: 0.6, thinking: "LOW" });
   const ids = new Set(passages.map((p) => p.id));
   const candidates: Question[] = out.candidates
     .filter((c) => ids.has(c.passageId))
@@ -197,7 +197,7 @@ export async function grade(q: Question, passage: string, a: Answer): Promise<Gr
   }
   const out = await generateJson(GradeOut, GRADE_SYSTEM, [
     `Question: ${q.text}\nPassage [${q.passageId}]: ${passage}\nPoints a genuine author might mention: ${q.lookFor.join("; ")}\nAnswer (meaning only):\n${answerText}`,
-  ], { temperature: 0 });
+  ], { temperature: 0, thinking: "LOW" });
   const { kept, dropped } = verifyQuotes(out.quotes, passage, answerText);
   return {
     questionId: q.id,

@@ -5,7 +5,7 @@ import { gradeAll, type Prepared } from "@/lib/pipeline";
 import { unseal } from "@/lib/seal";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const AnswerZ = z.object({
   questionId: z.string(),

@@ -1,4 +1,4 @@
-import { GoogleGenAI, type Part } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, type Part } from "@google/genai";
 import { z } from "zod";
 
 let client: GoogleGenAI | null = null;
@@ -14,6 +14,7 @@ function ai(): GoogleGenAI {
 }
 
 let resolved: string | null = null;
+let thinkingOk = true;
 
 export const MODEL = () => resolved || process.env.GEMINI_MODEL || "gemini-flash-latest";
 
@@ -53,7 +54,7 @@ export async function generateJson<T extends z.ZodType>(
   schema: T,
   system: string,
   parts: (string | Part)[],
-  opts: { temperature?: number } = {},
+  opts: { temperature?: number; thinking?: "MINIMAL" | "LOW" } = {},
 ): Promise<z.infer<T>> {
   const jsonSchema = z.toJSONSchema(schema, { target: "draft-7" });
   let lastErr: unknown;
@@ -68,16 +69,23 @@ export async function generateJson<T extends z.ZodType>(
           temperature: opts.temperature ?? 0.2,
           responseMimeType: "application/json",
           responseJsonSchema: jsonSchema,
+          ...(thinkingOk ? { thinkingConfig: { thinkingLevel: ThinkingLevel[opts.thinking ?? "MINIMAL"] } } : {}),
         },
       });
     let res;
     try {
       res = await call();
     } catch (e) {
-      if (resolved || !isNotFound(e)) throw e;
-      await resolveModel();
-      res = await call();
+      if (thinkingOk && /thinking/i.test(String((e as Error)?.message))) {
+        // Older models reject thinkingLevel; fall back to their defaults.
+        thinkingOk = false;
+        res = await call();
+      } else if (!resolved && isNotFound(e)) {
+        await resolveModel();
+        res = await call();
+      } else throw e;
     }
+    console.log(`[faham] ${MODEL()} ${Date.now() - t0}ms in=${res.usageMetadata?.promptTokenCount ?? 0} out=${res.usageMetadata?.candidatesTokenCount ?? 0}`);
     usage.calls++;
     usage.ms += Date.now() - t0;
     usage.inputTokens += res.usageMetadata?.promptTokenCount ?? 0;

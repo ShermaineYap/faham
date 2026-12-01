@@ -5,7 +5,7 @@ import { hear, type Prepared } from "@/lib/pipeline";
 import { unseal } from "@/lib/seal";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const Body = z.object({
   token: z.string(),

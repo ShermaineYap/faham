@@ -27,3 +27,9 @@ export function takeSession(ip: string): boolean {
 export function clientIp(req: Request): string {
   return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
 }
+
+/** Give back a session that failed, so errors do not use up a visitor's tries. */
+export function refundSession(ip: string): void {
+  const cur = hits.get(ip);
+  if (cur && cur.n > 0) cur.n--;
+}
