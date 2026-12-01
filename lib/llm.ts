@@ -13,7 +13,33 @@ function ai(): GoogleGenAI {
   return client;
 }
 
-export const MODEL = () => process.env.GEMINI_MODEL || "gemini-flash-latest";
+let resolved: string | null = null;
+
+export const MODEL = () => resolved || process.env.GEMINI_MODEL || "gemini-flash-latest";
+
+/** Rank model ids so the newest stable Flash model comes first. */
+export function rankFlash(ids: string[]): string[] {
+  const version = (id: string) => Number(id.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
+  return ids
+    .map((id) => id.replace(/^models\//, ""))
+    .filter((id) => /^gemini-\d+(\.\d+)?-flash(-\d{3})?$/.test(id))
+    .sort((a, b) => version(b) - version(a) || a.length - b.length);
+}
+
+/** Ask the API which models this key can use and pick the newest Flash model. */
+async function resolveModel(): Promise<string> {
+  const ids: string[] = [];
+  const pager = await ai().models.list();
+  for await (const m of pager) {
+    if (m.name && (m.supportedActions ?? ["generateContent"]).includes("generateContent")) ids.push(m.name);
+  }
+  const best = rankFlash(ids)[0];
+  if (!best) throw new Error("No Gemini Flash model is available for this API key.");
+  resolved = best;
+  return best;
+}
+
+const isNotFound = (e: unknown) => /NOT_FOUND|404|not found/i.test(String((e as Error)?.message ?? e));
 
 export type Usage = { calls: number; inputTokens: number; outputTokens: number; ms: number };
 export const usage: Usage = { calls: 0, inputTokens: 0, outputTokens: 0, ms: 0 };
@@ -33,16 +59,25 @@ export async function generateJson<T extends z.ZodType>(
   let lastErr: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
     const t0 = Date.now();
-    const res = await ai().models.generateContent({
-      model: MODEL(),
-      contents: [{ role: "user", parts: parts.map((p) => (typeof p === "string" ? { text: p } : p)) }],
-      config: {
-        systemInstruction: system,
-        temperature: opts.temperature ?? 0.2,
-        responseMimeType: "application/json",
-        responseJsonSchema: jsonSchema,
-      },
-    });
+    const call = () =>
+      ai().models.generateContent({
+        model: MODEL(),
+        contents: [{ role: "user", parts: parts.map((p) => (typeof p === "string" ? { text: p } : p)) }],
+        config: {
+          systemInstruction: system,
+          temperature: opts.temperature ?? 0.2,
+          responseMimeType: "application/json",
+          responseJsonSchema: jsonSchema,
+        },
+      });
+    let res;
+    try {
+      res = await call();
+    } catch (e) {
+      if (resolved || !isNotFound(e)) throw e;
+      await resolveModel();
+      res = await call();
+    }
     usage.calls++;
     usage.ms += Date.now() - t0;
     usage.inputTokens += res.usageMetadata?.promptTokenCount ?? 0;
