@@ -153,9 +153,9 @@ describe("seal", () => {
 
 import { rankFlash } from "@/lib/llm";
 describe("rankFlash", () => {
-  it("prefers the newest stable flash model and skips lite, preview and live variants", () => {
+  it("puts stable flash first, lite last, and skips old, preview and live models", () => {
     const ids = ["models/gemini-2.0-flash", "models/gemini-3.8-flash", "models/gemini-3.8-flash-lite", "models/gemini-live-2.5-flash-preview", "models/gemini-2.5-flash", "models/gemini-3.8-pro"];
     expect(rankFlash(ids)[0]).toBe("gemini-3.8-flash");
-    expect(rankFlash(ids)).not.toContain("gemini-3.8-flash-lite");
+    expect(rankFlash(ids)).toEqual(["gemini-3.8-flash", "gemini-3.8-flash-lite"]);
   });
 });

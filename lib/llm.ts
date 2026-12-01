@@ -18,13 +18,18 @@ let thinkingOk = true;
 
 export const MODEL = () => resolved || process.env.GEMINI_MODEL || "gemini-flash-latest";
 
-/** Rank model ids so the newest stable Flash model comes first. */
+/**
+ * Rank model ids: stable Flash models newest first, then Flash-Lite models as a
+ * last resort when every Flash model is overloaded. Preview, live, image and
+ * other special variants are skipped.
+ */
 export function rankFlash(ids: string[]): string[] {
   const version = (id: string) => Number(id.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
-  return ids
-    .map((id) => id.replace(/^models\//, ""))
-    .filter((id) => /^gemini-\d+(\.\d+)?-flash(-\d{3})?$/.test(id))
-    .sort((a, b) => version(b) - version(a) || a.length - b.length);
+  const clean = ids.map((id) => id.replace(/^models\//, ""));
+  const byVersion = (a: string, b: string) => version(b) - version(a) || a.length - b.length;
+  const flash = clean.filter((id) => /^gemini-\d+(\.\d+)?-flash(-\d{3})?$/.test(id) && version(id) >= 3).sort(byVersion);
+  const lite = clean.filter((id) => /^gemini-\d+(\.\d+)?-flash-lite(-\d{3})?$/.test(id) && version(id) >= 3).sort(byVersion);
+  return [...flash, ...lite];
 }
 
 let candidates: string[] | null = null;
