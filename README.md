@@ -4,7 +4,7 @@
 
 Faham ("understand" in Malay) is an AI viva. It reads a student's submitted work, asks five questions about specific passages, lets the student answer out loud in any mix of English, Malay or Mandarin, and gives the lecturer an evidence report. It never says whether a student cheated.
 
-Built for SLAY HACKS 2026.
+Built for SLAY HACKS 2026. Live: https://faham-zeta.vercel.app
 
 ## Why
 
