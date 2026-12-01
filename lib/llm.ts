@@ -27,20 +27,65 @@ export function rankFlash(ids: string[]): string[] {
     .sort((a, b) => version(b) - version(a) || a.length - b.length);
 }
 
-/** Ask the API which models this key can use and pick the newest Flash model. */
-async function resolveModel(): Promise<string> {
+let candidates: string[] | null = null;
+
+/** Every Flash model this key can use, newest first. */
+async function flashModels(): Promise<string[]> {
+  if (candidates) return candidates;
   const ids: string[] = [];
   const pager = await ai().models.list();
   for await (const m of pager) {
     if (m.name && (m.supportedActions ?? ["generateContent"]).includes("generateContent")) ids.push(m.name);
   }
-  const best = rankFlash(ids)[0];
-  if (!best) throw new Error("No Gemini Flash model is available for this API key.");
-  resolved = best;
-  return best;
+  candidates = rankFlash(ids);
+  if (!candidates.length) throw new Error("No Gemini Flash model is available for this API key.");
+  return candidates;
 }
 
-const isNotFound = (e: unknown) => /NOT_FOUND|404|not found/i.test(String((e as Error)?.message ?? e));
+/** Move to the next available Flash model after the current one. */
+async function switchModel(): Promise<boolean> {
+  const list = await flashModels();
+  const i = list.indexOf(MODEL());
+  const next = list[i + 1] ?? (i === -1 ? list[0] : undefined);
+  if (!next) return false;
+  console.warn(`[faham] switching model ${MODEL()} -> ${next}`);
+  resolved = next;
+  return true;
+}
+
+const msg = (e: unknown) => String((e as Error)?.message ?? e);
+const isNotFound = (e: unknown) => /NOT_FOUND|"code":\s*404|is not found/i.test(msg(e));
+const isBusy = (e: unknown) => /UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|"code":\s*(503|429|500)/i.test(msg(e));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Run one model request, recovering from the failures seen in practice:
+ * an unknown model id (pick an available Flash model), a model that rejects
+ * thinking settings (drop them), and temporary overload (back off, then move
+ * to another Flash model).
+ */
+async function withRecovery<R>(run: () => Promise<R>): Promise<R> {
+  let busy = 0;
+  for (let attempt = 0; attempt < 7; attempt++) {
+    try {
+      return await run();
+    } catch (e) {
+      if (thinkingOk && /thinking/i.test(msg(e)) && !isBusy(e)) {
+        thinkingOk = false;
+      } else if (isNotFound(e)) {
+        if (!(await switchModel())) throw e;
+      } else if (isBusy(e)) {
+        busy++;
+        if (busy <= 2) await sleep(1200 * 2 ** (busy - 1));
+        else {
+          busy = 0;
+          if (!(await switchModel())) throw e;
+        }
+      } else throw e;
+    }
+  }
+  throw new Error("The AI service is busy. Try again in a minute.");
+}
 
 export type Usage = { calls: number; inputTokens: number; outputTokens: number; ms: number };
 export const usage: Usage = { calls: 0, inputTokens: 0, outputTokens: 0, ms: 0 };
@@ -72,19 +117,7 @@ export async function generateJson<T extends z.ZodType>(
           ...(thinkingOk ? { thinkingConfig: { thinkingLevel: ThinkingLevel[opts.thinking ?? "MINIMAL"] } } : {}),
         },
       });
-    let res;
-    try {
-      res = await call();
-    } catch (e) {
-      if (thinkingOk && /thinking/i.test(String((e as Error)?.message))) {
-        // Older models reject thinkingLevel; fall back to their defaults.
-        thinkingOk = false;
-        res = await call();
-      } else if (!resolved && isNotFound(e)) {
-        await resolveModel();
-        res = await call();
-      } else throw e;
-    }
+    const res = await withRecovery(call);
     console.log(`[faham] ${MODEL()} ${Date.now() - t0}ms in=${res.usageMetadata?.promptTokenCount ?? 0} out=${res.usageMetadata?.candidatesTokenCount ?? 0}`);
     usage.calls++;
     usage.ms += Date.now() - t0;
