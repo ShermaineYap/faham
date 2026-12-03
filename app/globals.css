@@ -103,7 +103,7 @@ textarea {
   border: 2px solid var(--rule); border-radius: 6px; background: #fff; color: var(--ink); resize: vertical;
 }
 textarea:focus { border-color: var(--ink); outline: none; }
-.drop { border: 2px dashed var(--ink-soft); border-radius: 8px; padding: 36px; text-align: center; background: var(--sheet); cursor: pointer; }
+.drop { display: block; position: relative; border: 2px dashed var(--ink-soft); border-radius: 8px; padding: 36px; text-align: center; background: var(--sheet); cursor: pointer; }
 .drop.over { background: #fffbe0; }
 .check { display: flex; gap: 12px; align-items: flex-start; }
 .check input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--ink); }

@@ -13,13 +13,22 @@ export async function POST(req: Request) {
   const ip = clientIp(req);
   if (!takeSession(ip)) return NextResponse.json({ error: "This device has used today's live sessions. The demo session is still available." }, { status: 429 });
 
-  const form = await req.formData();
-  const file = form.get("file");
-  if (!(file instanceof File)) { refundSession(ip); return NextResponse.json({ error: "Choose a file to upload." }, { status: 400 }); }
-  if (file.size > MAX_BYTES) { refundSession(ip); return NextResponse.json({ error: "That file is over 8 MB. Upload a smaller PDF or the .docx version." }, { status: 413 }); }
-
+  let text = "";
   try {
-    const text = await extractText(file.name, await file.arrayBuffer());
+    if ((req.headers.get("content-type") ?? "").includes("application/json")) {
+      const body = (await req.json()) as { text?: unknown };
+      text = typeof body.text === "string" ? body.text.slice(0, 600_000) : "";
+      if (text.trim().length < 200) {
+        refundSession(ip);
+        return NextResponse.json({ error: "No readable text was found in that file. If it is a scanned PDF, upload the Word version instead." }, { status: 400 });
+      }
+    } else {
+      const form = await req.formData();
+      const file = form.get("file");
+      if (!(file instanceof File)) { refundSession(ip); return NextResponse.json({ error: "Choose a file to upload." }, { status: 400 }); }
+      if (file.size > MAX_BYTES) { refundSession(ip); return NextResponse.json({ error: "That file is over 8 MB. Upload a smaller PDF or the .docx version." }, { status: 413 }); }
+      text = await extractText(file.name, await file.arrayBuffer());
+    }
     const p = await prepare(text);
     return NextResponse.json({
       token: seal(p),

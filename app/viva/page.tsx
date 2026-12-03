@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Recorder, type Recording } from "@/components/Recorder";
 import { Report, type ReportData } from "@/components/Report";
 import type { Passage } from "@/lib/passages";
+import { extractInBrowser } from "@/lib/extract-client";
 import { KIND_LABEL, type Answer, type QuestionKind } from "@/lib/types";
 
 type PublicQuestion = { id: string; kind: QuestionKind; passageId: string; text: string };
@@ -17,11 +18,21 @@ type Prepared = {
 };
 type Stage = "upload" | "preparing" | "consent" | "asking" | "grading" | "done";
 
+/** Read a response as JSON, turning platform errors (plain text or HTML) into clear messages. */
+async function readJson<T>(res: Response): Promise<T> {
+  const raw = await res.text();
+  let json: { error?: string } | null = null;
+  try { json = JSON.parse(raw); } catch { /* not JSON */ }
+  if (res.ok && json) return json as T;
+  if (json?.error) throw new Error(json.error);
+  if (res.status === 413) throw new Error("That file is too large to send. Upload the Word version, or a PDF without large images.");
+  if (res.status === 504) throw new Error("The AI service took too long to answer. Try again in a minute.");
+  throw new Error(`Something went wrong (error ${res.status}). Try again in a minute.`);
+}
+
 async function post<T>(url: string, body: unknown): Promise<T> {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const json = await res.json();
-  if (!res.ok) throw new Error(json.error ?? "Something went wrong.");
-  return json as T;
+  return readJson<T>(res);
 }
 
 type Heard = { heard: { transcript: string; gloss: string; languages: string[] }; followUp: { text: string; reason: string } | null };
@@ -46,14 +57,20 @@ export default function Viva() {
 
   async function upload(file: File) {
     setError("");
+    if (file.size > 60 * 1024 * 1024) {
+      setError("That file is over 60 MB. Upload the Word version or a smaller PDF.");
+      return;
+    }
     setStage("preparing");
-    const fd = new FormData();
-    fd.append("file", file);
     try {
-      const res = await fetch("/api/session", { method: "POST", body: fd });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error);
-      setPrep(json);
+      let text: string;
+      try {
+        text = await extractInBrowser(file);
+      } catch (e) {
+        throw new Error(e instanceof Error && e.message.startsWith("Upload a") ? e.message : "This file could not be read. If it is a scanned PDF, upload the Word version instead.");
+      }
+      if (text.trim().length < 200) throw new Error("No readable text was found in that file. If it is a scanned PDF, upload the Word version instead.");
+      setPrep(await post<Prepared>("/api/session", { name: file.name, text }));
       setStage("consent");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed.");
@@ -128,7 +145,7 @@ export default function Viva() {
               onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) upload(f); }}
             >
               <b>Drop a PDF, Word or text file here</b>
-              <span className="muted" style={{ display: "block", marginTop: 6 }}>or click to choose one, up to 8 MB</span>
+              <span className="muted" style={{ display: "block", marginTop: 6 }}>or click to choose one</span>
               <input type="file" accept=".pdf,.docx,.txt,.md" style={{ position: "absolute", opacity: 0, width: 1, height: 1 }} onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); }} />
             </label>
           )}
