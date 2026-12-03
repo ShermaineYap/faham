@@ -35,6 +35,8 @@ The student will SEE the anchored passage on screen while answering. So never as
 - what the weakest point is and how they would fix it,
 - how they would explain an idea from the passage to someone else, in their own words.
 Rules:
+- The premise must be accurate. Only refer to choices, results and alternatives the document actually describes; never assume the student chose something the document says they rejected.
+- If the passage already states the reason for something, do not ask for that reason. Ask one step further: which rejected alternative came closest and why, what the choice cost, what they would do with different constraints, or what evidence would change their mind.
 - Every question is anchored to one passage id, but NEVER mention passage ids, "the passage", "the document" or "according to" in the question text. Talk to the student as "you": "Why did you…", "What would happen if you…".
 - One sentence, plain English, under 30 words, answerable aloud in under a minute.
 - "lookFor" lists 1-4 concrete points a genuine author would likely mention, drawn from the passage, the rest of the document, or what they imply.
@@ -43,7 +45,7 @@ Rules:
 export async function draftQuestions(passages: Passage[]) {
   const out = await generateJson(QuestionsOut, QUESTION_SYSTEM, [
     `Document passages:\n\n${passageBlock(passages)}`,
-    `Write 9 candidate questions: at least one of each kind (${KINDS.join(", ")}), spread across different passages. Also give the document a short title.`,
+    `Write 12 candidate questions: at least one of each kind (${KINDS.join(", ")}), spread across different passages. Also give the document a short title.`,
   ], { temperature: 0.6, thinking: "LOW" });
   const ids = new Set(passages.map((p) => p.id));
   const candidates: Question[] = out.candidates

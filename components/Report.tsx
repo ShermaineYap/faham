@@ -92,6 +92,7 @@ export function Report({ data, note }: { data: ReportData; note?: React.ReactNod
                   <p className="small" style={{ margin: 0 }}>
                     <span className="tag">{a.mode === "voice" ? `Spoken, ${a.seconds}s` : "Typed"}</span>
                     {a.languages.map((l) => <span className="tag" key={l}>{l}</span>)}
+                    {a.passageOpened !== undefined && <span className="tag">{a.passageOpened ? "Opened the passage" : "Answered from memory"}</span>}
                   </p>
                   <p className="trans" style={{ marginTop: 10 }}>&ldquo;{a.transcript}&rdquo;</p>
                   {a.languages.some((l) => !/english/i.test(l)) && (

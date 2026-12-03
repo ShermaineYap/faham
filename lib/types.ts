@@ -31,6 +31,8 @@ export type Answer = {
   gloss: string;
   languages: string[];
   seconds: number;
+  /** Whether the student expanded the full passage before answering. */
+  passageOpened?: boolean;
   followUp?: { text: string; reason: string; transcript: string; gloss: string };
 };
 

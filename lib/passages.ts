@@ -4,7 +4,7 @@ const TARGET_WORDS = 140;
 const MAX_WORDS = 220;
 const MIN_WORDS = 25;
 
-/** Normalise whitespace and drop lines that look like page furniture. */
+/** Normalise whitespace, drop page-number lines and rejoin words split by PDF line breaks. */
 export function cleanText(raw: string): string {
   return raw
     .replace(/\r/g, "")
@@ -13,18 +13,84 @@ export function cleanText(raw: string): string {
     .filter((l) => !/^(page\s*)?\d{1,4}(\s*(of|\/)\s*\d{1,4})?$/i.test(l))
     .join("\n")
     .replace(/[ \t]+/g, " ")
+    // "computer- vision" -> "computer-vision" (hyphen left by a line break)
+    .replace(/(\p{L})- (\p{Ll})/gu, "$1-$2")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
+const norm = (w: string) => w.toLowerCase().replace(/\d+/g, "#");
+
+/**
+ * Remove running headers and footers: the longest run of words that opens (or
+ * closes) at least 60% of pages, ignoring page numbers. PDF text often has the
+ * header glued onto the first sentence with no line break, so this works on
+ * words rather than lines.
+ */
+export function stripRunningHeaders(pages: string[]): string[] {
+  const nonEmpty = pages.filter((p) => p.trim());
+  if (nonEmpty.length < 3) return pages;
+  const toks = pages.map((p) => p.trim().split(/\s+/).filter(Boolean));
+  const need = Math.ceil(nonEmpty.length * 0.6);
+  const runLength = (fromEnd: boolean) => {
+    let best = 0;
+    for (let k = 1; k <= 20; k++) {
+      const counts = new Map<string, number>();
+      for (const t of toks) {
+        if (t.length <= k + 5) continue;
+        const slice = fromEnd ? t.slice(-k) : t.slice(0, k);
+        const key = slice.map(norm).join(" ");
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+      const top = Math.max(0, ...counts.values());
+      if (top >= need) best = k;
+      else break;
+    }
+    return best;
+  };
+  const head = runLength(false);
+  const tail = runLength(true);
+  if (!head && !tail) return pages;
+  const headKey = (t: string[]) => t.slice(0, head).map(norm).join(" ");
+  const tailKey = (t: string[]) => t.slice(-tail).map(norm).join(" ");
+  const tally = (f: (t: string[]) => string) => {
+    const c = new Map<string, number>();
+    for (const t of toks) if (t.length) c.set(f(t), (c.get(f(t)) ?? 0) + 1);
+    return [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  };
+  const commonHead = head ? tally(headKey) : undefined;
+  const commonTail = tail ? tally(tailKey) : undefined;
+  return toks.map((t) => {
+    let out = t;
+    if (head && headKey(out) === commonHead) out = out.slice(head);
+    if (tail && out.length > tail && tailKey(out) === commonTail) out = out.slice(0, -tail);
+    return out.join(" ");
+  });
+}
+
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
+
+const ABBREV = /(?:\bet al|\be\.g|\bi\.e|\betc|\bvs|\bfig|\bfigs|\beq|\bno|\bdr|\bprof|\bmr|\bmrs|\bms|\bcf|\bapprox|\bsect?|\bp|\bpp|\bvol|\b[A-Z])\.$/i;
+
+/** Split into sentences without breaking after "et al.", "e.g.", "Fig.", initials or decimals. */
+export function sentences(par: string): string[] {
+  const parts = par.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) ?? [par];
+  const out: string[] = [];
+  for (const part of parts) {
+    const prev = out[out.length - 1];
+    if (prev !== undefined && (ABBREV.test(prev.trimEnd()) || /\d\.$/.test(prev.trimEnd()) && /^\d/.test(part))) {
+      out[out.length - 1] = prev + part;
+    } else out.push(part);
+  }
+  return out;
+}
 
 function splitLong(par: string): string[] {
   if (words(par) <= MAX_WORDS) return [par];
-  const sentences = par.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) ?? [par];
+  const sentences_ = sentences(par);
   const out: string[] = [];
   let cur = "";
-  for (const s of sentences) {
+  for (const s of sentences_) {
     if (cur && words(cur + s) > TARGET_WORDS) {
       out.push(cur.trim());
       cur = "";

@@ -1,3 +1,4 @@
+import { stripRunningHeaders } from "./passages";
 export const MAX_BYTES = 8 * 1024 * 1024;
 
 /** Extract plain text from a PDF, DOCX, TXT or Markdown upload. */
@@ -7,7 +8,7 @@ export async function extractText(name: string, buf: ArrayBuffer): Promise<strin
     const { extractText: pdfText, getDocumentProxy } = await import("unpdf");
     const pdf = await getDocumentProxy(new Uint8Array(buf));
     const { text } = await pdfText(pdf, { mergePages: false });
-    return (text as string[]).join("\n\n");
+    return stripRunningHeaders(text as string[]).join("\n\n");
   }
   if (lower.endsWith(".docx")) {
     const mammoth = await import("mammoth");

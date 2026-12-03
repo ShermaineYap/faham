@@ -52,6 +52,8 @@ export default function Viva() {
   const [typeStart, setTypeStart] = useState(0);
   const [report, setReport] = useState<ReportData | null>(null);
   const [over, setOver] = useState(false);
+  const [showFull, setShowFull] = useState(false);
+  const [opened, setOpened] = useState(false);
 
   useEffect(() => { fetch("/api/status").then((r) => r.json()).then((s) => setLive(s.live)).catch(() => setLive(false)); }, []);
 
@@ -98,7 +100,7 @@ export default function Viva() {
         setPendingFollow(null);
         next();
       } else {
-        const a: Answer = { questionId: q.id, mode: isVoice ? "voice" : "typed", transcript: r.heard.transcript, gloss: r.heard.gloss, languages: r.heard.languages, seconds: input.seconds };
+        const a: Answer = { questionId: q.id, mode: isVoice ? "voice" : "typed", transcript: r.heard.transcript, gloss: r.heard.gloss, languages: r.heard.languages, seconds: input.seconds, passageOpened: opened };
         setAnswers((as) => [...as.filter((x) => x.questionId !== q.id), a]);
         if (r.followUp) setPendingFollow(r.followUp);
         else next();
@@ -114,6 +116,8 @@ export default function Viva() {
 
   function next() {
     if (!prep) return;
+    setShowFull(false);
+    setOpened(false);
     if (i + 1 < prep.questions.length) setI(i + 1);
     else setStage("grading");
   }
@@ -177,9 +181,23 @@ export default function Viva() {
           <div>
             <div className="sheet" aria-label={`Passage ${passage.id} from your work`}>
               <span className="pid" style={{ top: 30 }}>{passage.id}</span>
-              <p className="doc"><mark>{passage.text}</mark></p>
+              <p className="doc" id="passage-text">
+                {showFull ? <mark>{passage.text}</mark> : <><mark>{passage.text.split(/\s+/).slice(0, 28).join(" ")}</mark>…</>}
+              </p>
             </div>
-            <p className="small muted" style={{ marginTop: 10 }}>From your submission. The question is about this passage.</p>
+            <p className="small muted" style={{ marginTop: 10, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+              <span>From your submission. The question is about this part.</span>
+              <button
+                className="btn ghost"
+                style={{ padding: "6px 10px", fontSize: ".9rem" }}
+                aria-expanded={showFull}
+                aria-controls="passage-text"
+                onClick={() => { setShowFull((v) => !v); setOpened(true); }}
+              >
+                {showFull ? "Show less" : "Show the full passage"}
+              </button>
+            </p>
+            <p className="small muted" style={{ marginTop: 0 }}>Opening it is fine. The report notes whether you did, so your lecturer has the context.</p>
           </div>
           <div>
             <div className="progress" aria-label={`Question ${i + 1} of ${prep.questions.length}`}>

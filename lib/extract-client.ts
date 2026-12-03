@@ -5,6 +5,8 @@
  * the server. Long reports with figures can be tens of MB, far over the 4.5 MB
  * request limit on Vercel functions, but their text is usually under 1 MB.
  */
+import { stripRunningHeaders } from "./passages";
+
 export const MAX_TEXT_CHARS = 600_000;
 
 export async function extractInBrowser(file: File): Promise<string> {
@@ -14,7 +16,7 @@ export async function extractInBrowser(file: File): Promise<string> {
     const { extractText, getDocumentProxy } = await import("unpdf");
     const pdf = await getDocumentProxy(new Uint8Array(buf));
     const { text } = await extractText(pdf, { mergePages: false });
-    return (text as string[]).join("\n\n");
+    return stripRunningHeaders(text as string[]).join("\n\n");
   }
   if (name.endsWith(".docx")) {
     const mammoth = (await import("mammoth")).default ?? (await import("mammoth"));

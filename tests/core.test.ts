@@ -159,3 +159,35 @@ describe("rankFlash", () => {
     expect(rankFlash(ids)).toEqual(["gemini-3.8-flash", "gemini-3.8-flash-lite"]);
   });
 });
+
+import { sentences, stripRunningHeaders } from "@/lib/passages";
+describe("PDF clean-up", () => {
+  it("strips a running header glued to the first sentence and a page-number footer", () => {
+    const bodies = [
+      "The GRU model with a two-stroke window was chosen after comparing four window lengths on validation data.",
+      "ShuttleSet22 gives stroke-level labels, which makes sequence modelling possible without any video processing.",
+      "Random Forest and bigram baselines set the floor that every neural model had to beat to be worth keeping.",
+      "Keras Tuner ran a random search over learning rate, units and dropout across thirty separate trials.",
+      "Drop and clear strokes were confused most often, which matches how similar they look from the baseline.",
+    ];
+    const body = (n: number) => bodies[n - 1];
+    const pages = [1, 2, 3, 4, 5].map((n) => `CT118-3-3-ODL Individual Assignment APD3F2601CS(DA) ${body(n)} Page ${n} of 40`);
+    const out = stripRunningHeaders(pages);
+    expect(out[0]).toBe(body(1));
+    expect(out[4]).toBe(body(5));
+  });
+
+  it("leaves pages alone when nothing repeats", () => {
+    const pages = ["alpha beta gamma delta epsilon zeta eta theta", "one two three four five six seven eight", "red green blue cyan magenta yellow black white"];
+    expect(stripRunningHeaders(pages)).toEqual(pages);
+  });
+
+  it("does not end a sentence at et al., e.g. or decimals", () => {
+    const s = sentences("BadmintonDB (Ban et al. 2024) was rejected, e.g. for size. Accuracy was 61.3 percent. Done.");
+    expect(s.map((x) => x.trim())).toEqual(["BadmintonDB (Ban et al. 2024) was rejected, e.g. for size.", "Accuracy was 61.3 percent.", "Done."]);
+  });
+
+  it("rejoins words split by a line-break hyphen", () => {
+    expect(cleanText("a computer- vision problem and sequence- modelling")).toBe("a computer-vision problem and sequence-modelling");
+  });
+});

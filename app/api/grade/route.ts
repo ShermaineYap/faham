@@ -15,6 +15,7 @@ const AnswerZ = z.object({
   gloss: z.string(),
   languages: z.array(z.string()),
   seconds: z.number(),
+  passageOpened: z.boolean().optional(),
   followUp: z.object({ text: z.string(), reason: z.string(), transcript: z.string(), gloss: z.string() }).optional(),
 });
 
