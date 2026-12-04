@@ -35,6 +35,7 @@ The student will SEE the anchored passage on screen while answering. So never as
 - what the weakest point is and how they would fix it,
 - how they would explain an idea from the passage to someone else, in their own words.
 Rules:
+- Anchor questions only to passages the student wrote themselves: their explanations, designs, analysis, results and reflections. Never anchor to the assignment brief, task requirements, marking rubric, cover page, table of contents, reference list, copied code listings or quoted sources. If a requirement came from the brief, do not ask why they chose it; ask how they met it or what trade-off it forced.
 - The premise must be accurate. Only refer to choices, results and alternatives the document actually describes; never assume the student chose something the document says they rejected.
 - If the passage already states the reason for something, do not ask for that reason. Ask one step further: which rejected alternative came closest and why, what the choice cost, what they would do with different constraints, or what evidence would change their mind.
 - Every question is anchored to one passage id, but NEVER mention passage ids, "the passage", "the document" or "according to" in the question text. Talk to the student as "you": "Why did you…", "What would happen if you…".
