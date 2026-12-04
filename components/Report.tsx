@@ -1,3 +1,4 @@
+"use client";
 import { answerTotal, MAX_PER_ANSWER, type Summary } from "@/lib/report";
 import { CRITERION_LABEL, KIND_LABEL, type Answer, type Criterion, type Grade, type Question } from "@/lib/types";
 import type { Passage } from "@/lib/passages";
@@ -53,12 +54,34 @@ function Bars({ g }: { g: Grade }) {
   );
 }
 
-export function Report({ data, note }: { data: ReportData; note?: React.ReactNode }) {
+function DownloadButton({ data }: { data: ReportData }) {
+  return (
+    <button
+      className="btn ghost"
+      style={{ padding: "8px 14px", fontSize: ".95rem" }}
+      onClick={() => {
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `faham-report-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }}
+    >
+      Download report
+    </button>
+  );
+}
+
+export function Report({ data, note, download }: { data: ReportData; note?: React.ReactNode; download?: boolean }) {
   const { summary: s } = data;
   return (
     <main className="stack" style={{ paddingBottom: 72 }}>
       {note}
-      <h1 style={{ maxWidth: "24ch", fontSize: "2.2rem" }}>{data.title}</h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
+        <h1 style={{ maxWidth: "24ch", fontSize: "2.2rem" }}>{data.title}</h1>
+        {download && <DownloadButton data={data} />}
+      </div>
       <section className="summary" aria-label="Summary">
         <div className="score">{s.total}<small> of {s.max}</small></div>
         <div>

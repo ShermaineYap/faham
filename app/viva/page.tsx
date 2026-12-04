@@ -129,7 +129,7 @@ export default function Viva() {
       .catch((e) => { setError(e.message); });
   }, [stage, prep, answers]);
 
-  if (stage === "done" && report) return <Report data={report} />;
+  if (stage === "done" && report) return <Report data={report} download />;
 
   return (
     <main style={{ paddingBottom: 64 }}>
