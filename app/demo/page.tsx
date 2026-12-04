@@ -27,7 +27,13 @@ export default async function Demo() {
   return (
     <Report
       data={data}
-      note={<p className="small muted" style={{ marginTop: 8 }}>A real session, saved so you can see a finished report without using the API. The student consented to sharing it.</p>}
+      note={
+        <p className="small muted" style={{ marginTop: 8, maxWidth: "70ch" }}>
+          A saved session, so you can see a finished report without using the API. The questions, passages and grades
+          are real output from Faham on the developer&apos;s own 143-page deep learning report. The answers are typed test
+          answers written in Manglish for testing, not a recorded viva.
+        </p>
+      }
     />
   );
 }

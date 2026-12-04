@@ -1,0 +1,308 @@
+{
+ "title": "Badminton next-stroke prediction (test answers)",
+ "passages": [
+  {
+   "id": "P9",
+   "text": "2.0 Exploratory Data Analysis and Data Preparation (Assignment 1, Task 2 — 20 marks) 2.1 Data Collection and Consolidation The raw ShuttleSet22 release is not distributed as a single file. It consists of 58 match folders, each containing two or three per-set CSVs, together with two match-level metadata files. Three problems had to be resolved before any analysis could begin, and each is described in turn below. The first problem is that the shot-type labels are recorded in Chinese. The 18 raw labels were translated using the mapping documented in the dataset README and then grouped into the 10 general classes used by the ShuttleSet22 benchmark, so that the results remain comparable with published work. Profiling the raw values revealed 19 distinct labels rather than 18: an 未 知球種 (“unknown shot type”) label, and a variant spelling 過度切球 of 過渡切球 (“passive drop”). The dataset’s own reference pre-processing script does not handle the variant, and consequently discards 1,087 strokes without warning. This discrepancy was identified by inspecting the actual values rather than relying on the documentation, and it is corrected in the present pipeline. The case illustrates why data profiling should precede pipeline construction."
+  },
+  {
+   "id": "P13",
+   "text": "All cleaning is applied at rally granularity rather than at row granularity. This choice follows from the nature of the data rather than from convenience. Deleting a single defective stroke from the middle of a rally would splice together two strokes that never actually followed one another, injecting a false transition into the very signal that the model is being trained to learn. Whenever a stroke is unusable, the entire rally containing it is therefore removed. 2.4 Data Cleaning"
+  },
+  {
+   "id": "P15",
+   "text": "Code Snippet 10: Building the vocabularies from the training split and constructing the three data splits The shot vocabulary contains all ten input classes, whereas the target map is built only from the eight non-serve classes. The player vocabulary is built from the training split alone, so a player who appeared only in test matches would receive id 0. The model is thus never permitted to learn anything from the test partition, not even a player’s name."
+  },
+  {
+   "id": "P21",
+   "text": "The fourth observation is that the Random Forest is ahead of both deep models on accuracy, and this is the less favourable result. At 57.0% accuracy it outscores the deep models despite having the temporal structure flattened out of its input. It is beaten on cross-entropy (1.026"
+  },
+  {
+   "id": "P28",
+   "text": "The 25 trials completed successfully. Validation loss ranged from 0.9537 to 1.9571, and the landscape traced by the trials has three distinct features, each of which is informative. The first feature is that most of the space is flat. 13 of the 25 trials landed within 5% of the best, and the median trial (0.9892) is only 4% worse than the winner. Once the optimiser and learning rate are set sensibly, the remaining architectural choices move the objective very little, which is exactly what the controlled studies predicted. The second feature is that the objective penalises class weighting by construction. Every trial that switched use_class_weights on finished in the bottom half of the ranking. This is not evidence that weighting is useless; it is a property of the objective. Reweighting the loss deliberately trades cross-entropy on the frequent classes for recall on the rare ones, so a search that minimises unweighted validation cross-entropy will always prefer to switch weighting off. This is a limitation of the objective choice and is recorded as such in Section"
+  }
+ ],
+ "questions": [
+  {
+   "id": "Q1",
+   "kind": "choice",
+   "passageId": "P9",
+   "text": "How did you discover the unmapped variant Chinese label that the official dataset reference script missed?",
+   "lookFor": [
+    "Inspected raw column values directly during data profiling",
+    "Found 19 distinct labels instead of the documented 18",
+    "Identified the specific variant spelling for passive drop"
+   ]
+  },
+  {
+   "id": "Q2",
+   "kind": "result",
+   "passageId": "P21",
+   "text": "How do you interpret the fact that a flattened Random Forest achieved higher accuracy than both your deep learning models?",
+   "lookFor": [
+    "Random Forest scored 57.0% accuracy compared to deep models",
+    "Deep models achieved better cross-entropy loss and log-likelihood",
+    "Indicates standard features carry strong tabular signal even without sequence modelling"
+   ]
+  },
+  {
+   "id": "Q3",
+   "kind": "result",
+   "passageId": "P28",
+   "text": "Why did hyperparameter trials that enabled class weighting consistently rank in the bottom half during optimization?",
+   "lookFor": [
+    "Optimization objective minimized unweighted cross-entropy loss",
+    "Class weighting penalizes frequent class errors to boost rare class recall",
+    "Loss trade-off naturally lowers overall cross-entropy score"
+   ]
+  },
+  {
+   "id": "Q4",
+   "kind": "choice",
+   "passageId": "P13",
+   "text": "Why did you decide to delete entire rallies when a stroke was missing or defective instead of removing just the bad row?",
+   "lookFor": [
+    "Deleting a single stroke creates false sequential transitions",
+    "Splicing non-adjacent strokes corrupts temporal patterns the model must learn",
+    "Data cleaning at rally granularity preserves sequence integrity"
+   ],
+   "guessable": true
+  },
+  {
+   "id": "Q5",
+   "kind": "counterfactual",
+   "passageId": "P15",
+   "text": "What would happen during testing if a player appeared in the test set who was never seen during training?",
+   "lookFor": [
+    "The player vocabulary was built strictly from the training split",
+    "Unseen test players receive an unknown ID of zero",
+    "Prevents data leakage into the player representation"
+   ],
+   "guessable": true
+  }
+ ],
+ "rejected": [],
+ "answers": [
+  {
+   "questionId": "Q1",
+   "mode": "typed",
+   "transcript": "Before build the pipeline I go check the raw values myself lah, don't simply trust the README. Then I see got 19 labels, not 18 — one is unknown, one is passive drop but spelling different. The official script tak handle that spelling, so it buang 1,087 strokes just like that, no warning. So I add the variant into the mapping lor.",
+   "gloss": "I checked the raw values myself before building the pipeline instead of trusting the README. I found 19 labels instead of 18. One label was unknown and one was a passive drop with a different spelling. The official script did not handle that spelling. It discarded 1,087 strokes without any warning. I added the variant to the mapping.",
+   "languages": [
+    "English",
+    "Malay"
+   ],
+   "seconds": 0,
+   "passageOpened": false
+  },
+  {
+   "questionId": "Q2",
+   "mode": "typed",
+   "transcript": "Random Forest dapat 57.0%, a bit higher than both my deep models, even though the sequence kena flatten. I think most of the signal is in the last one or two strokes, and the forest still can see those as features, so the order tak add much. But the deep models got lower cross-entropy and better calibration, so cannot say forest better just because of accuracy.",
+   "gloss": "The Random Forest got 57.0 percent, which is a bit higher than both my deep models, even though the sequence got flattened. I think most of the signal is in the last one or two strokes, and the forest can still see those as features, so the order does not add much. But the deep models got lower cross-entropy and better calibration, so you cannot say the forest is better just because of accuracy.",
+   "languages": [
+    "English",
+    "Malay",
+    "Manglish"
+   ],
+   "seconds": 0,
+   "passageOpened": true
+  },
+  {
+   "questionId": "Q3",
+   "mode": "typed",
+   "transcript": "Sebab the tuner minimise unweighted validation cross-entropy mah. Class weighting purposely give up some cross-entropy on the common classes to get more recall on rare ones, so under that objective sure look worse one. That one is limitation of my objective, bukan means weighting useless.",
+   "gloss": "The tuner minimizes unweighted validation cross-entropy. Class weighting intentionally sacrifices cross-entropy on common classes to improve recall on rare classes. Therefore, it looks worse under that specific objective. This is a limitation of my objective function, not an indication that weighting is useless.",
+   "languages": [
+    "Malay",
+    "English"
+   ],
+   "seconds": 0,
+   "passageOpened": false
+  },
+  {
+   "questionId": "Q4",
+   "mode": "typed",
+   "transcript": "The model learn the transition from one stroke to the next. If I only delete the rosak stroke in the middle, the stroke before and after will kena joined together, but actually they never follow each other in the game. So I buang the whole rally, cost about 18% of the data.",
+   "gloss": "The model learns transitions between strokes. If I delete only the broken stroke in the middle, the preceding and following strokes will be joined together. These strokes do not actually follow each other in the game. Therefore, I deleted the entire rally. This resulted in the loss of about 18% of the data.",
+   "languages": [
+    "English",
+    "Malay"
+   ],
+   "seconds": 0,
+   "passageOpened": false
+  },
+  {
+   "questionId": "Q5",
+   "mode": "typed",
+   "transcript": "Player vocabulary only build from training split, so if player only appear in test match he dapat id 0, the unknown one. Then the model only use stroke and position features, takde player info. I sengaja buat macam tu so nothing leak from test set.",
+   "gloss": "The player vocabulary is only built from the training split. If a player only appears in a test match, they get id zero, which is the unknown one. Then the model only uses stroke and position features, without any player info. I purposely did it like that so nothing leaks from the test set.",
+   "languages": [
+    "English",
+    "Malay",
+    "Manglish"
+   ],
+   "seconds": 0,
+   "passageOpened": false
+  }
+ ],
+ "grades": [
+  {
+   "questionId": "Q1",
+   "scores": {
+    "consistent": 2,
+    "specific": 2,
+    "reasoning": 2
+   },
+   "note": "The student clearly explains their methodology of inspecting raw data values rather than relying on documentation, which led to the discovery of the discrepancy. They provide specific details regarding the label count and the impact of the official script's failure.",
+   "quotes": [
+    {
+     "text": "inspecting the actual values rather than relying on the documentation",
+     "source": "passage"
+    },
+    {
+     "text": "I checked the raw values myself before building the pipeline",
+     "source": "answer"
+    },
+    {
+     "text": "Profiling the raw values revealed 19 distinct labels rather than 18",
+     "source": "passage"
+    },
+    {
+     "text": "It discarded 1,087 strokes without any warning",
+     "source": "answer"
+    }
+   ],
+   "droppedQuotes": 0
+  },
+  {
+   "questionId": "Q2",
+   "scores": {
+    "consistent": 2,
+    "specific": 2,
+    "reasoning": 2
+   },
+   "note": "The student correctly identifies the accuracy discrepancy and provides a plausible hypothesis regarding feature importance, while also contextualizing the result with other metrics.",
+   "quotes": [
+    {
+     "text": "At 57.0% accuracy it outscores the deep models",
+     "source": "passage"
+    },
+    {
+     "text": "most of the signal is in the last one or two strokes",
+     "source": "answer"
+    },
+    {
+     "text": "the deep models got lower cross-entropy and better calibration",
+     "source": "answer"
+    },
+    {
+     "text": "It is beaten on cross-entropy",
+     "source": "passage"
+    }
+   ],
+   "droppedQuotes": 0
+  },
+  {
+   "questionId": "Q3",
+   "scores": {
+    "consistent": 2,
+    "specific": 2,
+    "reasoning": 2
+   },
+   "note": "The answer accurately identifies the trade-off inherent in the objective function and correctly explains why class weighting performs poorly under that specific metric.",
+   "quotes": [
+    {
+     "text": "The tuner minimizes unweighted validation cross-entropy",
+     "source": "answer"
+    },
+    {
+     "text": "Reweighting the loss deliberately trades cross-entropy on the frequent classes for recall on the rare ones",
+     "source": "passage"
+    },
+    {
+     "text": "a search that minimises unweighted validation cross-entropy will always prefer to switch weighting off",
+     "source": "passage"
+    },
+    {
+     "text": "This is a limitation of my objective function",
+     "source": "answer"
+    }
+   ],
+   "droppedQuotes": 0
+  },
+  {
+   "questionId": "Q4",
+   "scores": {
+    "consistent": 2,
+    "specific": 1,
+    "reasoning": 2
+   },
+   "note": "The student correctly identifies the technical rationale for rally-level deletion and provides a specific quantitative detail about the impact on the dataset size.",
+   "quotes": [
+    {
+     "text": "splice together two strokes that never actually followed one another",
+     "source": "passage"
+    },
+    {
+     "text": "injecting a false transition into the very signal",
+     "source": "passage"
+    },
+    {
+     "text": "These strokes do not actually follow each other in the game",
+     "source": "answer"
+    },
+    {
+     "text": "This resulted in the loss of about 18% of the data",
+     "source": "answer"
+    }
+   ],
+   "droppedQuotes": 0
+  },
+  {
+   "questionId": "Q5",
+   "scores": {
+    "consistent": 2,
+    "specific": 2,
+    "reasoning": 2
+   },
+   "note": "The answer accurately reflects the methodology described in the passage regarding vocabulary construction and data leakage prevention. It correctly identifies the handling of unseen players and explains the underlying rationale.",
+   "quotes": [
+    {
+     "text": "player vocabulary is built from the training split alone",
+     "source": "passage"
+    },
+    {
+     "text": "a player who appeared only in test matches would receive id 0",
+     "source": "passage"
+    },
+    {
+     "text": "If a player only appears in a test match, they get id zero",
+     "source": "answer"
+    },
+    {
+     "text": "I purposely did it like that so nothing leaks from the test set",
+     "source": "answer"
+    }
+   ],
+   "droppedQuotes": 0
+  }
+ ],
+ "summary": {
+  "total": 29,
+  "max": 30,
+  "percent": 97,
+  "byCriterion": {
+   "consistent": 10,
+   "specific": 9,
+   "reasoning": 10
+  },
+  "answered": 5,
+  "asked": 5,
+  "band": "strong",
+  "reading": "The answers engage closely with specific parts of the document and explain the reasoning behind them.",
+  "cautions": [
+   "5 answers mixed languages. Scoring used a meaning-only rendering, so language choice did not count for or against."
+  ]
+ }
+}
