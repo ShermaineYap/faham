@@ -53,7 +53,7 @@ export default function Home() {
         <ul>
           <li>Say whether a student cheated or used AI. It shows how well the answers match the work; a person decides what that means.</li>
           <li>Mark down an answer for its language, accent or grammar.</li>
-          <li>Keep recordings. Audio is transcribed and discarded.</li>
+          <li>Keep recordings. Faham stores nothing after the session; answers are sent to Google’s Gemini API to be transcribed and scored.</li>
         </ul>
       </section>
     </main>

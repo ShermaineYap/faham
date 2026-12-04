@@ -60,7 +60,11 @@ npm run study -- fairness eval/private/r1 answers.json      # same answer in 5 r
 
 ## Results
 
-To be filled in from the study. Every number here will come from `npm run study` runs, with sample sizes.
+Measured on the author's own 143-page ODL report through the live site (details in `docs/devpost-story.md`):
+
+- 5 of 12 draft questions were answered convincingly by a model that never saw the report, and were set aside.
+- The same answer content written five ways scored 29, 30, 30, 29 and 29 out of 30 (polished English, second-language English, Manglish, Malay, English + Mandarin). Vague answers scored 9 and triggered a follow-up every time.
+- These use test answers, not a study with real students.
 
 ## Limitations
 
@@ -74,7 +78,7 @@ To be filled in from the study. Every number here will come from `npm run study`
 
 - Faham reports how well answers match the work. A person decides what that means.
 - Language, accent and grammar are removed before scoring, and the fairness test checks that this holds.
-- Consent is asked before recording; audio is sent for transcription and not stored.
+- Consent is asked before recording. Faham stores nothing after the session; answers go to the Gemini API for transcription and scoring. On the free tier Google may use inputs to improve its products, so a real deployment should use a paid tier.
 - Typing is always available.
 
 ## Licence

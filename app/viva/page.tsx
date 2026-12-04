@@ -170,7 +170,7 @@ export default function Viva() {
           <p className="small muted">Faham wrote {prep.stats.candidates} draft questions and set aside {prep.stats.rejected} that could be answered without reading your work or that assumed something your work does not say.</p>
           <label className="check">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>I agree to my answers being recorded and transcribed by an AI model. Audio is discarded after transcription, and the transcript is only shown in this report.</span>
+            <span>I agree to my answers being recorded and sent to Google’s Gemini API to be transcribed and scored. Faham keeps nothing after this session; the transcript only appears in this report.</span>
           </label>
           <p><button className="btn" disabled={!consent} onClick={() => setStage("asking")}>Begin the viva</button></p>
         </section>
