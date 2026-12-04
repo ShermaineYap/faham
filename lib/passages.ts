@@ -60,11 +60,15 @@ export function stripRunningHeaders(pages: string[]): string[] {
   };
   const commonHead = head ? tally(headKey) : undefined;
   const commonTail = tail ? tally(tailKey) : undefined;
-  return toks.map((t) => {
-    let out = t;
-    if (head && headKey(out) === commonHead) out = out.slice(head);
-    if (tail && out.length > tail && tailKey(out) === commonTail) out = out.slice(0, -tail);
-    return out.join(" ");
+  // Cut words off the original strings so line breaks inside the page survive.
+  const dropFirst = (str: string, k: number) => str.replace(new RegExp(`^\\s*(?:\\S+\\s+){${k}}`), "");
+  const dropLast = (str: string, k: number) => str.replace(new RegExp(`(?:\\s+\\S+){${k}}\\s*$`), "");
+  return pages.map((page, i) => {
+    const t = toks[i];
+    let out = page;
+    if (head && t.length > head && headKey(t) === commonHead) out = dropFirst(out, head);
+    if (tail && t.length > head + tail && tailKey(t) === commonTail) out = dropLast(out, tail);
+    return out;
   });
 }
 
