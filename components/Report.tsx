@@ -7,7 +7,7 @@ export type ReportData = {
   title: string;
   passages: Passage[];
   questions: Question[];
-  rejected: { text: string; reason: string }[];
+  rejected: { text: string; reason: string; blindGuess?: string }[];
   answers: Answer[];
   grades: Grade[];
   summary: Summary;
@@ -146,7 +146,14 @@ export function Report({ data, note, download }: { data: ReportData; note?: Reac
         <details>
           <summary>{data.rejected.length} question{data.rejected.length > 1 ? "s" : ""} thrown out before the viva</summary>
           <p className="small muted" style={{ marginTop: 10 }}>A second model tried to answer every draft question without seeing the document. These ones it answered well enough, so they could not tell a reader from a guesser.</p>
-          <ul className="small">{data.rejected.map((r) => <li key={r.text}><b>{r.text}</b> <span className="muted">{r.reason}</span></li>)}</ul>
+          <ul className="small">
+            {data.rejected.map((r) => (
+              <li key={r.text} style={{ marginBottom: 10 }}>
+                <b>{r.text}</b> <span className="muted">{r.reason}</span>
+                {r.blindGuess && <p className="quote" style={{ marginTop: 4 }}>Guess without the document: {r.blindGuess}</p>}
+              </li>
+            ))}
+          </ul>
         </details>
       )}
     </main>

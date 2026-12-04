@@ -63,12 +63,24 @@ export function stripRunningHeaders(pages: string[]): string[] {
   // Cut words off the original strings so line breaks inside the page survive.
   const dropFirst = (str: string, k: number) => str.replace(new RegExp(`^\\s*(?:\\S+\\s+){${k}}`), "");
   const dropLast = (str: string, k: number) => str.replace(new RegExp(`(?:\\s+\\S+){${k}}\\s*$`), "");
+  // The same header/footer words can also sit mid-page (e.g. a heading printed
+  // after the footer), so remove every occurrence, with any page number.
+  const anywhere = (key: string | undefined) => {
+    if (!key) return null;
+    const parts = key.split(" ").map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/#/g, "\\d+"));
+    if (parts.join("").replace(/\\d\+/g, "").length < 12) return null; // too short to be safe
+    return new RegExp(`(?:^|\\s)${parts.join("\\s+")}(?=\\s|$)`, "gi");
+  };
+  const headRe = anywhere(commonHead);
+  const tailRe = anywhere(commonTail);
   return pages.map((page, i) => {
     const t = toks[i];
     let out = page;
     if (head && t.length > head && headKey(t) === commonHead) out = dropFirst(out, head);
     if (tail && t.length > head + tail && tailKey(t) === commonTail) out = dropLast(out, tail);
-    return out;
+    if (headRe) out = out.replace(headRe, " ");
+    if (tailRe) out = out.replace(tailRe, " ");
+    return out.replace(/[ \t]{2,}/g, " ").trim();
   });
 }
 

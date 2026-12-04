@@ -215,3 +215,17 @@ describe("normalisePassageId", () => {
     expect(normalisePassageId("intro", ps)).toBeNull();
   });
 });
+
+describe("footer in the middle of a page", () => {
+  it("removes a running footer that is followed by a heading", () => {
+    const pages = [
+      "Opening words about rallies and data. Footer Uni JANE DOE 39",
+      "Whole rallies are removed when a stroke is bad. 2.4 Data Cleaning Footer Uni JANE DOE 40 More text after the heading",
+      "Another page talks about window length choices. Footer Uni JANE DOE 41",
+      "Final page covers the tuned model and its score. Footer Uni JANE DOE 42",
+    ];
+    const out = stripRunningHeaders(pages);
+    expect(out[1]).toBe("Whole rallies are removed when a stroke is bad. 2.4 Data Cleaning More text after the heading");
+    expect(out.join(" ")).not.toContain("JANE DOE");
+  });
+});

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { generateJson } from "./llm";
 import type { Passage } from "./passages";
-import { verifyQuotes } from "./quotes";
+import { quoteFound, verifyQuotes } from "./quotes";
 import type { Answer, Grade, Question, QuestionKind, RejectedQuestion } from "./types";
 
 const KINDS: QuestionKind[] = ["choice", "counterfactual", "result", "limitation", "own-words"];
@@ -77,7 +77,13 @@ export function normalisePassageId(raw: string, passages: Passage[]): string | n
 const BlindOut = z.object({ answers: z.array(z.object({ id: z.string(), answer: z.string() })) });
 const JudgeOut = z.object({
   verdicts: z.array(
-    z.object({ id: z.string(), premiseOk: z.boolean(), covered: z.number().int().min(0).max(2), reason: z.string() }),
+    z.object({
+      id: z.string(),
+      premiseOk: z.boolean(),
+      covered: z.number().int().min(0).max(2),
+      guessQuote: z.string(),
+      reason: z.string(),
+    }),
   ),
 });
 
@@ -99,10 +105,12 @@ export async function closedBookCheck(passages: Passage[], candidates: Question[
     JudgeOut,
     `For each question, do two checks.
 1. premiseOk: is everything the question assumes actually stated or clearly implied by the passage? A question that assumes the author compared, tested or chose something the passage does not mention has premiseOk=false.
-2. covered: would a guessed answer, written without seeing the document, pass as a real answer?
-covered=2: the guess contains the key points a real author would give.
+2. covered: would the Guess, written without seeing the document, pass as a real answer? Judge ONLY what the Guess itself says, never what the passage says.
+covered=2: the Guess itself contains the key document-specific points a real author would give.
 covered=1: partly right but generic or vague.
-covered=0: wrong or missing the document-specific points.`,
+covered=0: wrong or missing the document-specific points.
+3. guessQuote: copy, word for word, the sentence from the Guess that covers the expected points. Empty if covered is 0.
+"reason": one sentence about the Guess.`,
     [
       candidates
         .map(
@@ -112,7 +120,16 @@ covered=0: wrong or missing the document-specific points.`,
         .join("\n\n---\n\n"),
     ],
   );
-  const verdict = new Map(judge.verdicts.map((v) => [v.id, v]));
+  const guessById = new Map(blind.answers.map((a) => [a.id, a.answer]));
+  // Verify the judge: a "covered" verdict must quote the blind guess itself. If
+  // the quote is not in the guess, the judge was reading the passage instead.
+  const verdict = new Map(
+    judge.verdicts.map((v) => {
+      const guess = guessById.get(v.id) ?? "";
+      const verified = v.covered < 2 || (v.guessQuote.trim().length > 0 && quoteFound(v.guessQuote, guess, 0.8));
+      return [v.id, verified ? v : { ...v, covered: 1, reason: `${v.reason} (not confirmed in the guess, so kept)` }];
+    }),
+  );
   const kept: (Question & { covered: number })[] = [];
   const rejected: RejectedQuestion[] = [];
   const guessable: (Question & { covered: number })[] = [];
@@ -120,7 +137,7 @@ covered=0: wrong or missing the document-specific points.`,
     const v = verdict.get(c.id);
     if (v && !v.premiseOk) rejected.push({ ...c, reason: `Assumes something the document does not say: ${v.reason}` });
     else if (v && v.covered >= 2) {
-      rejected.push({ ...c, reason: `Answerable without the document: ${v.reason}` });
+      rejected.push({ ...c, reason: `Answerable without the document: ${v.reason}`, blindGuess: guessById.get(c.id) });
       guessable.push({ ...c, covered: 2 });
     } else kept.push({ ...c, covered: v?.covered ?? 0 });
   }

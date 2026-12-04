@@ -22,7 +22,7 @@ export type Question = {
   guessable?: boolean;
 };
 
-export type RejectedQuestion = Question & { reason: string };
+export type RejectedQuestion = Question & { reason: string; blindGuess?: string };
 
 export type Answer = {
   questionId: string;

@@ -36,7 +36,7 @@ export async function POST(req: Request) {
       passages: p.passages,
       // The points to look for stay sealed until grading.
       questions: p.questions.map(({ lookFor: _l, ...q }) => q),
-      rejected: p.rejected.map((r) => ({ text: r.text, reason: r.reason })),
+      rejected: p.rejected.map((r) => ({ text: r.text, reason: r.reason, blindGuess: r.blindGuess })),
       stats: p.stats,
       model: MODEL(),
     });
