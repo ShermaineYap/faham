@@ -195,10 +195,10 @@ describe("PDF clean-up", () => {
 describe("PDF clean-up keeps structure", () => {
   it("keeps line breaks inside a page", () => {
     const topics = ["Datasets", "Baselines", "Tuning", "Results"];
-    const pages = topics.map((t, n) => `HEADER LINE X\n${t} section opens here\nThis page explains ${t.toLowerCase()} in detail for the reader\nFooter Name ${n + 1}`);
+    const pages = topics.map((t, n) => `HEADER LINE X\n${t} section opens here\nThis page explains ${t.toLowerCase()} and ends on ${t.toUpperCase()}\nFooter Name ${n + 1}`);
     const out = stripRunningHeaders(pages);
     expect(out[0].startsWith("Datasets section")).toBe(true);
     expect(out[0]).toContain("\nThis page explains datasets");
-    expect(out[0].endsWith("for the reader")).toBe(true);
+    expect(out[0].endsWith("ends on DATASETS")).toBe(true);
   });
 });
