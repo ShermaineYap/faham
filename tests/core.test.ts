@@ -202,3 +202,16 @@ describe("PDF clean-up keeps structure", () => {
     expect(out[0].endsWith("ends on DATASETS")).toBe(true);
   });
 });
+
+import { normalisePassageId } from "@/lib/agents";
+describe("normalisePassageId", () => {
+  const ps = [{ id: "P9", text: "" }, { id: "P14", text: "" }];
+  it("accepts common spellings of an existing id and rejects unknown ones", () => {
+    expect(normalisePassageId("P14", ps)).toBe("P14");
+    expect(normalisePassageId("14", ps)).toBe("P14");
+    expect(normalisePassageId("[p9]", ps)).toBe("P9");
+    expect(normalisePassageId("Passage 14", ps)).toBe("P14");
+    expect(normalisePassageId("P15", ps)).toBeNull();
+    expect(normalisePassageId("intro", ps)).toBeNull();
+  });
+});

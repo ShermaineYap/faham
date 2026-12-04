@@ -38,7 +38,15 @@ export async function prepare(text: string): Promise<Prepared> {
   // If still short, reuse the guessable ones, but say so instead of hiding it.
   let questions = pickFive(kept);
   if (questions.length < 5) {
-    const fill = pickFive(guessable.map((g) => ({ ...g, guessable: true }))).slice(0, 5 - questions.length);
+    // Fill from guessable questions on passages not already asked about, one per passage.
+    const usedPassages = new Set(questions.map((q) => q.passageId));
+    const seen = new Set<string>();
+    const fresh = guessable.filter((g) => {
+      if (usedPassages.has(g.passageId) || seen.has(g.passageId)) return false;
+      seen.add(g.passageId);
+      return true;
+    });
+    const fill = pickFive(fresh.map((g) => ({ ...g, guessable: true }))).slice(0, 5 - questions.length);
     questions = [...questions, ...fill].map((q, i) => ({ ...q, id: `Q${i + 1}` }));
   }
   const asked = new Set(questions.map((q) => q.text));

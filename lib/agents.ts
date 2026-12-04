@@ -51,12 +51,23 @@ export async function draftQuestions(passages: Passage[], round: { tooGuessable?
     `Document passages:\n\n${passageBlock(passages)}`,
     ask,
   ], { temperature: 0.6, thinking: "LOW" });
-  const ids = new Set(passages.map((p) => p.id));
   const offset = round.idOffset ?? 0;
   const candidates: Question[] = out.candidates
-    .filter((c) => ids.has(c.passageId))
+    .map((c) => ({ ...c, passageId: normalisePassageId(c.passageId, passages) }))
+    .filter((c): c is typeof c & { passageId: string } => c.passageId !== null)
     .map((c, i) => ({ id: `Q${offset + i + 1}`, ...c }));
+  if (candidates.length < out.candidates.length) {
+    console.warn(`[faham] dropped ${out.candidates.length - candidates.length} questions with unknown passage ids: ${out.candidates.map((c) => c.passageId).join(",")}`);
+  }
   return { title: out.title, candidates };
+}
+
+/** Accept "P14", "p14", "14", "[P14]" or "Passage 14" for a passage that exists. */
+export function normalisePassageId(raw: string, passages: Passage[]): string | null {
+  const n = raw.match(/\d+/)?.[0];
+  if (!n) return null;
+  const id = `P${Number(n)}`;
+  return passages.some((p) => p.id === id) ? id : null;
 }
 
 /* ------------------------------------------------------------------ */
