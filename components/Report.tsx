@@ -83,6 +83,7 @@ export function Report({ data, note }: { data: ReportData; note?: React.ReactNod
             <div className="left">
               <p className="kind" style={{ margin: 0 }}>Question {i + 1} of {data.questions.length}: {KIND_LABEL[q.kind].toLowerCase()}, from passage {q.passageId}</p>
               <h3 id={`q-${q.id}`} style={{ marginTop: 6 }}>{q.text}</h3>
+              {q.guessable && <p className="small" style={{ margin: "0 0 8px" }}><span className="tag">Could be guessed without the document</span> Too few questions passed the check, so this one was used anyway. Weigh it less.</p>}
               <p className="doc" style={{ lineHeight: 1.6 }}><Highlighted text={passage} quotes={pq} /></p>
               <p className="small muted" style={{ margin: 0 }}>A genuine author might mention: {q.lookFor.join("; ")}</p>
             </div>

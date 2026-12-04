@@ -18,6 +18,8 @@ export type Question = {
   text: string;
   /** What a genuine author should be able to mention. Hidden from the student. */
   lookFor: string[];
+  /** Set when too few questions passed the closed-book check and this one was used anyway. */
+  guessable?: boolean;
 };
 
 export type RejectedQuestion = Question & { reason: string };

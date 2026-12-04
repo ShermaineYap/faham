@@ -43,15 +43,19 @@ Rules:
 - "lookFor" lists 1-4 concrete points a genuine author would likely mention, drawn from the passage, the rest of the document, or what they imply.
 - Do not ask about the student's identity, honesty or use of AI.`;
 
-export async function draftQuestions(passages: Passage[]) {
+export async function draftQuestions(passages: Passage[], round: { tooGuessable?: string[]; idOffset?: number } = {}) {
+  const ask = round.tooGuessable?.length
+    ? `These earlier questions were too easy to answer from general knowledge alone:\n- ${round.tooGuessable.join("\n- ")}\n\nWrite 8 new candidate questions that hinge on details only THIS document contains: its own numbers and results, the specific problems it ran into, surprising findings, and the limitations it admits. A person who knows the subject well but has not read this document should not be able to answer them. Cover different passages from before where possible. Also give the document a short title.`
+    : `Write 12 candidate questions: at least one of each kind (${KINDS.join(", ")}), spread across different passages. Also give the document a short title.`;
   const out = await generateJson(QuestionsOut, QUESTION_SYSTEM, [
     `Document passages:\n\n${passageBlock(passages)}`,
-    `Write 12 candidate questions: at least one of each kind (${KINDS.join(", ")}), spread across different passages. Also give the document a short title.`,
+    ask,
   ], { temperature: 0.6, thinking: "LOW" });
   const ids = new Set(passages.map((p) => p.id));
+  const offset = round.idOffset ?? 0;
   const candidates: Question[] = out.candidates
     .filter((c) => ids.has(c.passageId))
-    .map((c, i) => ({ id: `Q${i + 1}`, ...c }));
+    .map((c, i) => ({ id: `Q${offset + i + 1}`, ...c }));
   return { title: out.title, candidates };
 }
 
@@ -62,7 +66,7 @@ export async function draftQuestions(passages: Passage[]) {
 const BlindOut = z.object({ answers: z.array(z.object({ id: z.string(), answer: z.string() })) });
 const JudgeOut = z.object({
   verdicts: z.array(
-    z.object({ id: z.string(), covered: z.number().int().min(0).max(2), reason: z.string() }),
+    z.object({ id: z.string(), premiseOk: z.boolean(), covered: z.number().int().min(0).max(2), reason: z.string() }),
   ),
 });
 
@@ -82,7 +86,9 @@ export async function closedBookCheck(passages: Passage[], candidates: Question[
   const byId = new Map(passages.map((p) => [p.id, p.text]));
   const judge = await generateJson(
     JudgeOut,
-    `You check whether a guessed answer, written without the document, would pass as a real answer.
+    `For each question, do two checks.
+1. premiseOk: is everything the question assumes actually stated or clearly implied by the passage? A question that assumes the author compared, tested or chose something the passage does not mention has premiseOk=false.
+2. covered: would a guessed answer, written without seeing the document, pass as a real answer?
 covered=2: the guess contains the key points a real author would give.
 covered=1: partly right but generic or vague.
 covered=0: wrong or missing the document-specific points.`,
@@ -98,12 +104,16 @@ covered=0: wrong or missing the document-specific points.`,
   const verdict = new Map(judge.verdicts.map((v) => [v.id, v]));
   const kept: (Question & { covered: number })[] = [];
   const rejected: RejectedQuestion[] = [];
+  const guessable: (Question & { covered: number })[] = [];
   for (const c of candidates) {
     const v = verdict.get(c.id);
-    if (v && v.covered >= 2) rejected.push({ ...c, reason: `Answerable without the document: ${v.reason}` });
-    else kept.push({ ...c, covered: v?.covered ?? 0 });
+    if (v && !v.premiseOk) rejected.push({ ...c, reason: `Assumes something the document does not say: ${v.reason}` });
+    else if (v && v.covered >= 2) {
+      rejected.push({ ...c, reason: `Answerable without the document: ${v.reason}` });
+      guessable.push({ ...c, covered: 2 });
+    } else kept.push({ ...c, covered: v?.covered ?? 0 });
   }
-  return { kept, rejected };
+  return { kept, rejected, guessable };
 }
 
 /** Choose up to 5 questions: one per kind where possible, least guessable first, distinct passages. */

@@ -14,7 +14,7 @@ type Prepared = {
   passages: Passage[];
   questions: PublicQuestion[];
   rejected: { text: string; reason: string }[];
-  stats: { passagesTotal: number; candidates: number; rejected: number };
+  stats: { passagesTotal: number; candidates: number; rejected: number; guessableUsed?: number };
 };
 type Stage = "upload" | "preparing" | "consent" | "asking" | "grading" | "done";
 
@@ -167,7 +167,7 @@ export default function Viva() {
         <section className="stack" style={{ maxWidth: 680, padding: "24px 0" }}>
           <h1 style={{ fontSize: "2.2rem", maxWidth: "22ch" }}>{prep.title}</h1>
           <p>Five questions, about one minute each. Answer in whatever language you think in: English, Malay, Mandarin or a mix. You can type instead of speaking at any point.</p>
-          <p className="small muted">Faham wrote {prep.stats.candidates} draft questions and removed {prep.stats.rejected} that a chatbot could answer without reading your work.</p>
+          <p className="small muted">Faham wrote {prep.stats.candidates} draft questions and set aside {prep.stats.rejected} that could be answered without reading your work or that assumed something your work does not say.</p>
           <label className="check">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>I agree to my answers being recorded and transcribed by an AI model. Audio is discarded after transcription, and the transcript is only shown in this report.</span>
