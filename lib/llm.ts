@@ -63,7 +63,11 @@ async function switchModel(): Promise<boolean> {
 
 const msg = (e: unknown) => String((e as Error)?.message ?? e);
 const isNotFound = (e: unknown) => /NOT_FOUND|"code":\s*404|is not found/i.test(msg(e));
-const isBusy = (e: unknown) => /UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|"code":\s*(503|429|500)/i.test(msg(e));
+const isBusy = (e: unknown) =>
+  (e as Error)?.name === "TimeoutError" ||
+  (e as Error)?.name === "AbortError" ||
+  /UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|aborted|timed? ?out|"code":\s*(503|429|500|504)/i.test(msg(e));
+const CALL_TIMEOUT_MS = Number(process.env.GEMINI_CALL_TIMEOUT_MS ?? 45_000);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -126,6 +130,8 @@ export async function generateJson<T extends z.ZodType>(
           temperature: opts.temperature ?? 0.2,
           responseMimeType: "application/json",
           responseJsonSchema: jsonSchema,
+          // A model can accept a request and then never answer under load; give up and move on.
+          abortSignal: AbortSignal.timeout(CALL_TIMEOUT_MS),
           ...(thinkingOk ? { thinkingConfig: { thinkingLevel: ThinkingLevel[opts.thinking ?? "MINIMAL"] } } : {}),
         },
       });
